@@ -92,7 +92,7 @@ jobs:
           bun-version: '1.4.4'
 
       - name: Verify documented formatter behavior
-        run: bun --no-env-file test ./.github/scripts/ci/format-policy.test.ts
+        run: bun --no-env-file test ./.github/tests/ci/format-policy.test.ts
 
       - name: Validate references and interface metadata
         shell: bash

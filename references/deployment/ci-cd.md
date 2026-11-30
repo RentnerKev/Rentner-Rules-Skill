@@ -43,7 +43,7 @@ Use the project's pinned toolchains and declared support policy. Research curren
 
 ## Provider ownership and workflow scripts
 
-CI/CD-only scripts belong to the repository's provider infrastructure. Preferred paths, created only for actual content:
+CI/CD-only scripts and tests of provider automation belong to the repository's provider infrastructure. Create directories as needed.
 
 ```text
 .github/ or .forgejo/
@@ -54,6 +54,7 @@ CI/CD-only scripts belong to the repository's provider infrastructure. Preferred
 │   ├── release/
 │   ├── deploy/
 │   └── lib/
+├── tests/
 └── assets/
     └── release-banners/
 ```
@@ -63,6 +64,9 @@ Provider references define updater and metadata files. Do not create empty direc
 - Workflow YAML primarily orchestrates triggers, jobs, dependencies, permissions, environments, and artifacts. Single clear commands can stay inline; do not create a script for every one-liner.
 - Extract complex reusable logic into the appropriate provider script area. Use `scripts/lib/` for coherent shared script helpers rather than an unspecific `utils/` collection.
 - Shell suits process orchestration. TypeScript or another installed language can suit structured validation/API/data logic. Choose for clarity, safety, runner support, and testability; neither Bash nor TypeScript is mandatory. Auxiliary JS/TS still follows the [central tooling policy](../typescript/tooling.md).
+- Place tests of workflows, local actions, CI scripts, and provider configuration under `.github/tests/` or `.forgejo/tests/`. For other CI systems, use their established infrastructure directory. Mirror the tested area where useful, for example `.github/scripts/release/` and `.github/tests/release/`.
+- Keep tests of shared automation with the shared implementation and call the same suite from each workflow that uses it. Application tests follow their language or project profile even when CI runs them.
+- Run automation tests through a workflow step. Include the test paths in any filters that control when those checks run.
 - Repository-root `scripts/` can own genuine application development/build orchestration or shared product tooling, as in the [hybrid architecture](../hybrid/architecture.md). Do not move provider-exclusive scripts there by default; application/source paths and language test layout stay with their profiles.
 - Use explicit working directories, manifests, inputs/outputs, exit codes, and owned temporary resources. Separate read-only verification from fixes and external writes; keep policy consistent across callers rather than maintaining divergent inline copies.
 

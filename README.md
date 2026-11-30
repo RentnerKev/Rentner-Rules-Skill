@@ -60,7 +60,7 @@ Compatible agents can also select the skill by relevance. Explicit user requirem
 
 ```powershell
 bunx skills@1.7.0 add . --list
-bun --no-env-file test ./.github/scripts/ci/format-policy.test.ts
+bun --no-env-file test ./.github/tests/ci/format-policy.test.ts
 ```
 
 Expected skill: `rentner-rules`. [CI](.github/workflows/release.yml) checks required files, local references, interface metadata, discovery, and formatter behavior. It does not claim runtime validation in every supported coding agent. Releases use SemVer tags.
