@@ -14,20 +14,23 @@ const policy = readFileSync(
     'utf8',
 ).replace(/\r\n/g, '\n')
 
-function example(language: string) {
-    const block = policy.split('```' + language + '\n')[1]?.split('```')[0]
-    if (!block) throw new Error('Missing formatter example for ' + language)
+function example(language: string, position = 1) {
+    const block = policy
+        .split('```' + language + '\n')
+        [position]?.split('```')[0]
+    if (!block) throw new Error('Missing tooling example for ' + language)
     return block
 }
 
 const manifest = example('json')
 const configuration = example('toml')
+const lintConfiguration = example('toml', 2)
 const unformatted =
-    'export const settings={\nmessage:"Gude Rentner",\ntools:["bun","oxlint","rustfmt"]\n};\n'
+    'export const settings={\nmessage:"Gude Rentner",\ntools:["bun","rustfmt"]\n};\n'
 const formatted = [
     'export const settings = {',
     "    message: 'Gude Rentner',",
-    "    tools: ['bun', 'oxlint', 'rustfmt'],",
+    "    tools: ['bun', 'rustfmt'],",
     '}',
     '',
 ].join('\n')
@@ -39,7 +42,7 @@ function fixture(check: (directory: string) => void) {
         writeFileSync(join(directory, 'package.json'), manifest)
         writeFileSync(
             join(directory, 'bunfig.toml'),
-            'env = false\n\n' + configuration,
+            'env = false\n\n' + configuration + '\n' + lintConfiguration,
         )
         mkdirSync(join(directory, 'src'))
         writeFileSync(join(directory, 'src', 'settings.ts'), unformatted)
@@ -152,5 +155,71 @@ describe('documented native Bun formatter', () => {
         expect(
             ignores.some((ignore: Bun.Glob) => ignore.match('src/settings.ts')),
         ).toBe(false)
+    })
+})
+
+describe('documented native Bun linter', () => {
+    const source = (directory: string) => join(directory, 'src', 'settings.ts')
+
+    test('accepts clean source with the documented configuration', () => {
+        fixture((directory) => {
+            writeFileSync(source(directory), formatted)
+            const result = run(directory, 'lint')
+            expect(result.stderr.toString()).not.toContain('error:')
+            expect(result.exitCode).toBe(0)
+        })
+    })
+
+    test('rejects documented rule violations without writing', () => {
+        fixture((directory) => {
+            const invalid = [
+                "import { useEffect } from 'react'",
+                'export function useSettings(value: any, active: boolean) {',
+                '    if (active) useEffect(() => console.info(value), [])',
+                '}',
+                '',
+            ].join('\n')
+            writeFileSync(source(directory), invalid)
+            const result = run(directory, 'lint')
+            const output = result.stdout.toString() + result.stderr.toString()
+            expect(result.exitCode).toBe(1)
+            for (const rule of [
+                '@typescript-eslint/no-explicit-any',
+                'react-hooks/rules-of-hooks',
+                'react-hooks/exhaustive-deps',
+            ])
+                expect(output).toContain(rule)
+            expect(readFileSync(source(directory), 'utf8')).toBe(invalid)
+        })
+    })
+
+    test('enabled categories include rules that need types', () => {
+        fixture((directory) => {
+            writeFileSync(
+                join(directory, 'tsconfig.json'),
+                JSON.stringify({
+                    compilerOptions: { strict: true, noEmit: true, types: [] },
+                    include: ['src'],
+                }),
+            )
+            writeFileSync(
+                source(directory),
+                'async function save(): Promise<void> {}\nexport function start(): void {\n    save()\n}\n',
+            )
+            const result = run(directory, 'lint')
+            const output = result.stdout.toString() + result.stderr.toString()
+            expect(result.exitCode).toBe(1)
+            expect(output).toContain('no-floating-promises')
+        })
+    })
+
+    test('skips synthetic generated files', () => {
+        fixture((directory) => {
+            writeFileSync(source(directory), formatted)
+            mkdirSync(join(directory, 'src', 'generated'))
+            for (const path of ['generated/binding.ts', 'routeTree.gen.ts'])
+                writeFileSync(join(directory, 'src', path), 'debugger\n')
+            expect(run(directory, 'lint').exitCode).toBe(0)
+        })
     })
 })
